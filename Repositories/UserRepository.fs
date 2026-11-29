@@ -18,6 +18,7 @@ type UserRepository(connection: DbManageConnection) =
             Certificate = DbHelpers.stringOr "" reader.["Certificate"],
             IsActivated = DbHelpers.boolOr false reader.["IsActivated"],
             IsRestricted = DbHelpers.boolOr false reader.["IsRestricted"],
+            MustChangePassword = DbHelpers.boolOr false reader.["MustChangePassword"],
             Role = enum<UserRoleType> (DbHelpers.intOr 0 reader.["Role"]),
             PhoneNumber = DbHelpers.stringOrNull reader.["PhoneNumber"],
             ProfileImage = DbHelpers.stringOrNull reader.["ProfileImage"],
@@ -35,8 +36,8 @@ type UserRepository(connection: DbManageConnection) =
                 do! connection.OpenConnAsync()
 
                 let query =
-                    @"INSERT INTO UserAccount(UserId, UserName, UserEmail, UserPassword, Certificate, IsActivated, IsRestricted, Role, ProfileImage)
-                      VALUES(@UserId, @UserName, @UserEmail, @UserPassword, @Certificate, @IsActivated, @IsRestricted, @Role, @ProfileImage)"
+                    @"INSERT INTO UserAccount(UserId, UserName, UserEmail, UserPassword, Certificate, IsActivated, IsRestricted, MustChangePassword, Role, ProfileImage)
+                      VALUES(@UserId, @UserName, @UserEmail, @UserPassword, @Certificate, @IsActivated, @IsRestricted, @MustChangePassword, @Role, @ProfileImage)"
 
                 use cmd = new MySqlCommand(query, connection.GetConnection())
                 cmd.Parameters.AddWithValue("@UserId", account.UserId) |> ignore
@@ -46,6 +47,7 @@ type UserRepository(connection: DbManageConnection) =
                 cmd.Parameters.AddWithValue("@Certificate", account.Certificate) |> ignore
                 cmd.Parameters.AddWithValue("@IsActivated", account.IsActivated) |> ignore
                 cmd.Parameters.AddWithValue("@IsRestricted", account.IsRestricted) |> ignore
+                cmd.Parameters.AddWithValue("@MustChangePassword", account.MustChangePassword) |> ignore
                 cmd.Parameters.AddWithValue("@Role", int account.Role) |> ignore
                 cmd.Parameters.AddWithValue("@ProfileImage", DbHelpers.dbValue account.ProfileImage) |> ignore
 
@@ -140,6 +142,32 @@ type UserRepository(connection: DbManageConnection) =
                     )
 
                 cmd.Parameters.AddWithValue("@ProfileImage", imagePath) |> ignore
+                cmd.Parameters.AddWithValue("@UserId", userId) |> ignore
+                do! DbHelpers.ignoreTask (cmd.ExecuteNonQueryAsync())
+                do! connection.CloseConnAsync()
+            }
+
+        member _.CountUsersAsync() =
+            task {
+                do! connection.OpenConnAsync()
+                use cmd = new MySqlCommand("SELECT COUNT(*) FROM UserAccount", connection.GetConnection())
+                let! result = cmd.ExecuteScalarAsync()
+                do! connection.CloseConnAsync()
+                return DbHelpers.intOr 0 result
+            }
+
+        member _.UpdatePasswordAsync(userId: string, newPassword: string, mustChangePassword: bool) =
+            task {
+                do! connection.OpenConnAsync()
+
+                let query =
+                    @"UPDATE UserAccount
+                      SET UserPassword=@UserPassword, MustChangePassword=@MustChangePassword
+                      WHERE UserId=@UserId"
+
+                use cmd = new MySqlCommand(query, connection.GetConnection())
+                cmd.Parameters.AddWithValue("@UserPassword", if isNull newPassword then "" else newPassword) |> ignore
+                cmd.Parameters.AddWithValue("@MustChangePassword", mustChangePassword) |> ignore
                 cmd.Parameters.AddWithValue("@UserId", userId) |> ignore
                 do! DbHelpers.ignoreTask (cmd.ExecuteNonQueryAsync())
                 do! connection.CloseConnAsync()

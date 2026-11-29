@@ -21,7 +21,7 @@
     </div>
 </div>
 
-<h4>FÃ¤cher verwalten</h4>
+<h4>Fächer verwalten</h4>
 <form asp-action="AddCompartments" method="post" class="row mb-3">
     @Html.AntiForgeryToken()
     <input type="hidden" name="lockerId" value="@Model.LockerId" />
@@ -37,6 +37,7 @@
     <thead>
         <tr>
             <th>Fachnummer</th>
+            <th>Servo</th>
             <th>Status</th>
             <th>Aktuelles Paket</th>
         </tr>
@@ -48,6 +49,7 @@
             {
                 <tr>
                     <td>Fach @comp.CompartmentNumber</td>
+                    <td>@comp.ServoChannel</td>
                     <td>
                         <span class="badge @(comp.Status == PackstationFsharp.Models.CompartmentStatus.Free ? "bg-success" : "bg-danger")">
                             @comp.Status

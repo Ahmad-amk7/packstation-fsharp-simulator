@@ -1,18 +1,18 @@
-@{
+ï»¿@{
     ViewData["Title"] = "Packstation Startseite";
 }
 
 <div class="text-center">
-    <h1 class="display-4">Packstation Simulator</h1>
-    <p class="lead">DHL Packstation ähhnlich - Pakete versenden und abholen</p>
+    <h1 class="display-4">Packstation Simulator. Ahmad Khaddam ðŸ˜Ž</h1>
+    <p class="lead">DHL Packstation Ã¤hnlich - Pakete versenden und abholen</p>
 </div>
 
 <div class="row mt-4">
     <div class="col-md-4">
         <div class="card">
             <div class="card-body">
-                <h5 class="card-title">?? Paket versenden</h5>
-                <p class="card-text">Als Absender Paket erstellen und Daten des Empfängers eingeben</p>
+                <h5 class="card-title"> Paket versenden</h5>
+                <p class="card-text">Als Absender Paket erstellen und Daten des EmpfÃ¤ngers eingeben</p>
                 <a asp-controller="Sender" asp-action="CreateParcel" class="btn btn-primary">Paket versenden</a>
             </div>
         </div>
@@ -20,7 +20,7 @@
     <div class="col-md-4">
         <div class="card">
             <div class="card-body">
-                <h5 class="card-title">?????????????????????????? Paket verfolgen</h5>
+                <h5 class="card-title"> Paket verfolgen</h5>
                 <p class="card-text">Mit Trackingnummer den Status des Pakets verfolgen</p>
                 <a asp-controller="Recipient" asp-action="Track" class="btn btn-success">Verfolgen</a>
             </div>
@@ -29,9 +29,9 @@
     <div class="col-md-4">
         <div class="card">
             <div class="card-body">
-                <h5 class="card-title">??????????????? Fach öffnen</h5>
-                <p class="card-text">Mit 6-stelligem Abholcode das Fach öffnen</p>
-                <a asp-controller="Locker" asp-action="Open" class="btn btn-warning">Fach öffnen</a>
+                <h5 class="card-title"> Fach Ã¶ffnen</h5>
+                <p class="card-text">Mit 6-stelligem Abholcode das Fach Ã¶ffnen</p>
+                <a asp-controller="Locker" asp-action="Open" class="btn btn-warning">Fach Ã¶ffnen</a>
             </div>
         </div>
     </div>

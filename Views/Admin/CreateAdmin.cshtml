@@ -1,0 +1,51 @@
+@model PackstationFsharp.Models.CreateAdminViewModel
+@{
+    ViewData["Title"] = "Admin erstellen";
+}
+
+<h2>Admin-Konto erstellen</h2>
+<hr />
+
+<div class="alert alert-info">
+    Legen Sie hier das Konto für einen Administrator an. Der Admin wird sofort aktiviert,
+    muss aber bei der ersten Anmeldung ein neues Passwort festlegen.
+    Geben Sie die Zugangsdaten (E-Mail und temporäres Passwort) anschließend an den Admin weiter. Mit Grüßen, Ahmad Khaddam 😁
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <form asp-action="CreateAdmin" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <div class="form-group mb-3">
+                <label asp-for="UserName" class="control-label">Benutzername</label>
+                <input asp-for="UserName" class="form-control" />
+                <span asp-validation-for="UserName" class="text-danger"></span>
+            </div>
+
+            <div class="form-group mb-3">
+                <label asp-for="UserEmail" class="control-label">E-Mail</label>
+                <input asp-for="UserEmail" class="form-control" />
+                <span asp-validation-for="UserEmail" class="text-danger"></span>
+            </div>
+
+            <div class="form-group mb-3">
+                <label asp-for="TemporaryPassword" class="control-label">Temporäres Passwort</label>
+                <input asp-for="TemporaryPassword" type="password" class="form-control" />
+                <span asp-validation-for="TemporaryPassword" class="text-danger"></span>
+            </div>
+
+            <div class="form-group mb-3">
+                <label asp-for="ConfirmPassword" class="control-label">Temporäres Passwort bestätigen</label>
+                <input asp-for="ConfirmPassword" type="password" class="form-control" />
+                <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
+                <input type="submit" value="Admin erstellen" class="btn btn-primary" />
+                <a asp-action="Users" class="btn btn-link">Zurück</a>
+            </div>
+        </form>
+    </div>
+</div>

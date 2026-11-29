@@ -1,0 +1,19 @@
+@{
+    ViewData["Title"] = "Zugriff verweigert";
+}
+
+<h2>Zugriff verweigert</h2>
+<hr />
+
+<div class="alert alert-danger">
+    Sie haben keine Berechtigung, diesen Bereich zu betreten.
+</div>
+
+<p>
+    Als <strong>Kunde</strong> können Sie Pakete versenden, verfolgen und empfangen.
+    Die Verwaltung (Dashboard, Benutzer, Packstations) ist nur für <strong>Admins</strong>
+    und den <strong>Owner</strong> zugänglich.
+</p>
+
+<a asp-controller="Home" asp-action="Index" class="btn btn-primary">Zur Startseite</a>
+<a asp-controller="User" asp-action="Profile" class="btn btn-secondary">Mein Profil</a>

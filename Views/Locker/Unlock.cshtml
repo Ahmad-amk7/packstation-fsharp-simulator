@@ -1,14 +1,19 @@
 ﻿@{
     ViewData["Title"] = "Fach geöffnet";
     var parcel = ViewBag.Parcel as PackstationFsharp.Models.Parcel;
+    var compartment = ViewBag.Compartment as PackstationFsharp.Models.Compartment;
 }
 
-<h2>ðŸ”“ Fach geÃ¶ffnet</h2>
+<h2>Fach geöffnet</h2>
 <hr />
 
 <div class="alert alert-success">
     <h4>Fach wurde geöffnet (Simulation)</h4>
     <p>Bitte entnehmen Sie Ihr Paket: <strong>@parcel?.TrackingNumber</strong></p>
+    @if (compartment != null)
+    {
+        <p><strong>Geöffnetes Fach:</strong> @compartment.CompartmentNumber (Servo @compartment.ServoChannel)</p>
+    }
 </div>
 
 <div class="row">
@@ -20,7 +25,7 @@
                 
                 <form asp-action="ConfirmReceived" method="post" class="mb-2">
                     @Html.AntiForgeryToken()
-                    <button type="submit" class="btn btn-success btn-lg w-100">✅ Paket entnommen - Fach schließen</button>
+                    <button type="submit" class="btn btn-success btn-lg w-100">Paket entnommen - Fach schließen</button>
                 </form>
                 
                 <form asp-action="AutoClose" method="post">
@@ -33,5 +38,5 @@
 </div>
 
 <div class="alert alert-info mt-3">
-    <p><small>â„¹ï¸ Das Fach wird nach einiger Zeit automatisch geschlossen. Bitte klicken Sie auf "Paket entnommen", um den Vorgang abzuschlieÃŸen.</small></p>
+    <p><small>Das Fach wird nach einiger Zeit automatisch geschlossen. Bitte klicken Sie auf "Paket entnommen", um den Vorgang abzuschließen.</small></p>
 </div>

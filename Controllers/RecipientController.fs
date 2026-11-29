@@ -39,12 +39,56 @@ type RecipientController(
                 return this.View(parcels) :> IActionResult
         }
 
+    /// Loads all data required by the Track view for the given parcel.
+    member private this.FillTrackViewData(p: Parcel) : Task<unit> =
+        task {
+            this.ViewData.["Parcel"] <- box p
+
+            if not (String.IsNullOrEmpty(p.LockerId)) then
+                let! locker = lockerRepository.GetLockerByIdAsync(p.LockerId)
+
+                match locker with
+                | Some l -> this.ViewData.["Locker"] <- box l
+                | None -> ()
+
+            if not (String.IsNullOrEmpty(p.CompartmentId)) then
+                let! comps = lockerRepository.GetCompartmentsByLockerAsync(p.LockerId)
+
+                let comp =
+                    comps |> Seq.tryFind (fun c -> c.CompartmentId = p.CompartmentId)
+
+                match comp with
+                | Some c -> this.ViewData.["Compartment"] <- box c
+                | None -> ()
+
+            let! pickupCode = parcelRepository.GetLatestCodeForParcelAsync(p.ParcelId)
+
+            match pickupCode with
+            | Some code -> this.ViewData.["PickupCode"] <- box code
+            | None -> ()
+        }
+
     [<HttpGet>]
-    member this.Track() : IActionResult =
-        this.View() :> IActionResult
+    [<ActionName("Track")>]
+    member this.TrackGet(trackingNumber: string) : Task<IActionResult> =
+        task {
+            if String.IsNullOrEmpty(trackingNumber) then
+                return this.View() :> IActionResult
+            else
+                let! parcel = parcelRepository.GetParcelByTrackingAsync(trackingNumber)
+
+                match parcel with
+                | None ->
+                    this.TempData.["Error"] <- box "Paket nicht gefunden."
+                    return this.View() :> IActionResult
+                | Some p ->
+                    do! this.FillTrackViewData(p)
+                    return this.View() :> IActionResult
+        }
 
     [<HttpPost>]
-    member this.Track(trackingNumber: string) : Task<IActionResult> =
+    [<ActionName("Track")>]
+    member this.TrackPost(trackingNumber: string) : Task<IActionResult> =
         task {
             if String.IsNullOrEmpty(trackingNumber) then
                 this.TempData.["Error"] <- box "Bitte Trackingnummer eingeben."
@@ -57,31 +101,7 @@ type RecipientController(
                     this.TempData.["Error"] <- box "Paket nicht gefunden."
                     return this.View() :> IActionResult
                 | Some p ->
-                    this.ViewData.["Parcel"] <- box p
-
-                    if not (String.IsNullOrEmpty(p.LockerId)) then
-                        let! locker = lockerRepository.GetLockerByIdAsync(p.LockerId)
-
-                        match locker with
-                        | Some l -> this.ViewData.["Locker"] <- box l
-                        | None -> ()
-
-                    if not (String.IsNullOrEmpty(p.CompartmentId)) then
-                        let! comps = lockerRepository.GetCompartmentsByLockerAsync(p.LockerId)
-
-                        let comp =
-                            comps |> Seq.tryFind (fun c -> c.CompartmentId = p.CompartmentId)
-
-                        match comp with
-                        | Some c -> this.ViewData.["Compartment"] <- box c
-                        | None -> ()
-
-                    let! pickupCode = parcelRepository.GetLatestCodeForParcelAsync(p.ParcelId)
-
-                    match pickupCode with
-                    | Some code -> this.ViewData.["PickupCode"] <- box code
-                    | None -> ()
-
+                    do! this.FillTrackViewData(p)
                     return this.View() :> IActionResult
         }
 

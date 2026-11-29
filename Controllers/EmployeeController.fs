@@ -12,7 +12,8 @@ type EmployeeController(
     parcelRepository: IParcelRepository,
     lockerRepository: ILockerRepository,
     userRepository: IUserRepository,
-    emailSender: IEmailSender
+    emailSender: IEmailSender,
+    servoControl: ServoControl
 ) =
     inherit Controller()
 
@@ -56,6 +57,21 @@ type EmployeeController(
                 return this.View(sorted) :> IActionResult
         }
 
+    /// Makes sure the packstation has the 16 compartments that are wired to servo 0..15.
+    member private this.EnsureCompartments(lockerId: string) : Task<unit> =
+        task {
+            let! existing = lockerRepository.GetCompartmentsByLockerAsync(lockerId)
+
+            for number in 1..16 do
+                if not (existing |> Seq.exists (fun c -> c.CompartmentNumber = number)) then
+                    let compartment = Compartment()
+                    compartment.CompartmentId <- Guid.NewGuid().ToString()
+                    compartment.LockerId <- lockerId
+                    compartment.CompartmentNumber <- number
+                    compartment.Status <- CompartmentStatus.Free
+                    do! lockerRepository.AddCompartmentAsync(compartment)
+        }
+
     [<HttpGet>]
     member this.Deposit(trackingNumber: string) : Task<IActionResult> =
         task {
@@ -73,25 +89,34 @@ type EmployeeController(
                     locker.Address <- "Hauptstraße 1"
                     locker.IpAddress <- "127.0.0.1"
                     locker.Port <- 5001
-                    locker.ApiKey <- Guid.NewGuid().ToString()
+                    locker.ApiKey <- Guid.NewGuid().ToString("N")
                     locker.Status <- LockerStatus.Active
                     locker.UseSimulation <- true
                     locker.CreatedAt <- DateTime.Now
                     do! lockerRepository.AddLockerAsync(locker)
 
-                    for i in 1..10 do
-                        let compartment = Compartment()
-                        compartment.CompartmentId <- Guid.NewGuid().ToString()
-                        compartment.LockerId <- locker.LockerId
-                        compartment.CompartmentNumber <- i
-                        compartment.Status <- CompartmentStatus.Free
-                        do! lockerRepository.AddCompartmentAsync(compartment)
-
                     let! refreshed = lockerRepository.GetAllLockersAsync()
                     lockers <- refreshed
 
+                // Every packstation gets compartments 1..16 mapped to servo 0..15
+                for locker in lockers do
+                    do! this.EnsureCompartments(locker.LockerId)
+
+                let! compartments =
+                    task {
+                        let all = ResizeArray<Compartment>()
+
+                        for locker in lockers do
+                            let! comps = lockerRepository.GetCompartmentsByLockerAsync(locker.LockerId)
+                            all.AddRange(comps)
+
+                        return all
+                    }
+
+                this.ViewData.["Lockers"] <- box lockers
+                this.ViewData.["Compartments"] <- box compartments
+
                 if String.IsNullOrEmpty(trackingNumber) then
-                    this.ViewData.["Lockers"] <- box lockers
                     return this.View() :> IActionResult
                 else
                     let! parcel = parcelRepository.GetParcelByTrackingAsync(trackingNumber)
@@ -99,67 +124,66 @@ type EmployeeController(
                     match parcel with
                     | None ->
                         this.TempData.["Error"] <- box "Paket nicht gefunden."
-                        this.ViewData.["Lockers"] <- box lockers
                         return this.View() :> IActionResult
                     | Some p ->
                         this.ViewData.["Parcel"] <- box p
-                        this.ViewData.["Lockers"] <- box lockers
                         return this.View() :> IActionResult
         }
 
     [<HttpPost>]
     [<ValidateAntiForgeryToken>]
-    member this.Deposit(trackingNumber: string, lockerId: string) : Task<IActionResult> =
+    member this.Deposit(trackingNumber: string, lockerId: string, compartmentId: string) : Task<IActionResult> =
         task {
             if not (this.RequireLogin()) then
                 return this.RedirectToAction("Login", "User") :> IActionResult
             else
                 let! parcel = parcelRepository.GetParcelByTrackingAsync(trackingNumber)
 
+                let backToDeposit () =
+                    let routeValues = RouteValueDictionary()
+                    routeValues.["trackingNumber"] <- trackingNumber
+                    this.RedirectToAction("Deposit", routeValues) :> IActionResult
+
                 match parcel with
                 | None ->
                     this.TempData.["Error"] <- box "Paket nicht gefunden."
-
-                    let routeValues = RouteValueDictionary()
-                    routeValues.["trackingNumber"] <- trackingNumber
-                    return this.RedirectToAction("Deposit", routeValues) :> IActionResult
+                    return backToDeposit ()
                 | Some p ->
-                    let! freeCompOpt = lockerRepository.GetFreeCompartmentAsync(lockerId)
-                    let mutable freeComp = freeCompOpt
+                    // The employee selects the exact compartment. If an older form only
+                    // sent a lockerId, fall back to the first free compartment.
+                    let! compartmentOpt =
+                        task {
+                            if not (String.IsNullOrEmpty(compartmentId)) then
+                                return! lockerRepository.GetCompartmentByIdAsync(compartmentId)
+                            elif not (String.IsNullOrEmpty(lockerId)) then
+                                return! lockerRepository.GetFreeCompartmentAsync(lockerId)
+                            else
+                                return None
+                        }
 
-                    if freeComp.IsNone then
-                        // Try to ensure compartments exist
-                        let! compsExist = lockerRepository.GetCompartmentsByLockerAsync(lockerId)
-
-                        if compsExist.Count = 0 then
-                            for i in 1..10 do
-                                let compartment = Compartment()
-                                compartment.CompartmentId <- Guid.NewGuid().ToString()
-                                compartment.LockerId <- lockerId
-                                compartment.CompartmentNumber <- i
-                                compartment.Status <- CompartmentStatus.Free
-                                do! lockerRepository.AddCompartmentAsync(compartment)
-
-                            let! retry = lockerRepository.GetFreeCompartmentAsync(lockerId)
-                            freeComp <- retry
-
-                    match freeComp with
+                    match compartmentOpt with
                     | None ->
-                        this.TempData.["Error"] <- box "Keine freien Fächer in dieser Packstation."
+                        this.TempData.["Error"] <- box "Bitte wählen Sie ein Fach aus."
+                        return backToDeposit ()
+                    | Some compartment when compartment.Status <> CompartmentStatus.Free ->
+                        this.TempData.["Error"] <-
+                            box $"Fach {compartment.CompartmentNumber} ist bereits belegt. Bitte wählen Sie ein freies Fach."
 
-                        let routeValues = RouteValueDictionary()
-                        routeValues.["trackingNumber"] <- trackingNumber
-                        return this.RedirectToAction("Deposit", routeValues) :> IActionResult
-                    | Some free ->
-                        let! locker = lockerRepository.GetLockerByIdAsync(lockerId)
+                        return backToDeposit ()
+                    | Some compartment ->
+                        let targetLockerId = compartment.LockerId
+                        let! locker = lockerRepository.GetLockerByIdAsync(targetLockerId)
 
                         p.Status <- ParcelStatus.Deposited
-                        p.LockerId <- lockerId
-                        p.CompartmentId <- free.CompartmentId
+                        p.LockerId <- targetLockerId
+                        p.CompartmentId <- compartment.CompartmentId
                         p.DepositedByEmployeeId <- this.CurrentUserId()
                         p.DepositedAt <- Nullable(DateTime.Now)
                         do! parcelRepository.UpdateParcelAsync(p)
-                        do! lockerRepository.UpdateCompartmentStatusAsync(free.CompartmentId, CompartmentStatus.Occupied, p.ParcelId)
+                        do! lockerRepository.UpdateCompartmentStatusAsync(compartment.CompartmentId, CompartmentStatus.Occupied, p.ParcelId)
+
+                        // Open exactly the chosen compartment (compartment 1 -> servo 0, ... 16 -> servo 15)
+                        servoControl.OpenServo(compartment.ServoChannel)
 
                         // Send email to recipient
                         if not (String.IsNullOrEmpty(p.RecipientEmail)) then
@@ -178,13 +202,13 @@ type EmployeeController(
                                 <p>Trackingnummer: {p.TrackingNumber}</p>
                                 <p>Packstation: {lockerName}</p>
                                 <p>Adresse: {lockerAddress}</p>
-                                <p>Fachnummer: {free.CompartmentNumber}</p>
+                                <p>Fachnummer: {compartment.CompartmentNumber}</p>
                                 <p>Bitte bestätigen Sie den Erhalt in Ihrem Konto, um den Abholcode zu erhalten.</p>"""
 
                             do! emailSender.SendEmailAsync(p.RecipientEmail, "Packstation - Paket bereit zur Abholung", body)
 
                         this.TempData.["Message"] <-
-                            box $"Paket erfolgreich in Fach {free.CompartmentNumber} eingelegt."
+                            box $"Paket erfolgreich in Fach {compartment.CompartmentNumber} (Servo {compartment.ServoChannel}) eingelegt."
 
                         return this.RedirectToAction("Parcels") :> IActionResult
         }

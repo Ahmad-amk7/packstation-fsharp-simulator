@@ -19,6 +19,33 @@ type RegisterViewModel() =
     [<Compare("UserPassword", ErrorMessage = "Die Passwörter stimmen nicht überein.")>]
     member val ConfirmPassword : string = null with get, set
 
+type ChangePasswordViewModel() =
+    [<Required(ErrorMessage = "Neues Passwort ist erforderlich")>]
+    [<DataType(DataType.Password)>]
+    member val NewPassword : string = null with get, set
+
+    [<Required(ErrorMessage = "Passwortbestätigung ist erforderlich")>]
+    [<DataType(DataType.Password)>]
+    [<Compare("NewPassword", ErrorMessage = "Die Passwörter stimmen nicht überein.")>]
+    member val ConfirmPassword : string = null with get, set
+
+type CreateAdminViewModel() =
+    [<Required(ErrorMessage = "Benutzername ist erforderlich")>]
+    member val UserName : string = null with get, set
+
+    [<Required(ErrorMessage = "E-Mail ist erforderlich")>]
+    [<EmailAddress(ErrorMessage = "Ungültige E-Mail-Adresse")>]
+    member val UserEmail : string = null with get, set
+
+    [<Required(ErrorMessage = "Temporäres Passwort ist erforderlich")>]
+    [<DataType(DataType.Password)>]
+    member val TemporaryPassword : string = null with get, set
+
+    [<Required(ErrorMessage = "Passwortbestätigung ist erforderlich")>]
+    [<DataType(DataType.Password)>]
+    [<Compare("TemporaryPassword", ErrorMessage = "Die Passwörter stimmen nicht überein.")>]
+    member val ConfirmPassword : string = null with get, set
+
 type LoginViewModel() =
     [<Required(ErrorMessage = "E-Mail ist erforderlich")>]
     [<EmailAddress>]

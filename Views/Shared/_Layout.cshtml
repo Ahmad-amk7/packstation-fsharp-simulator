@@ -1,3 +1,12 @@
+﻿@{
+    var roleText = Context.Session.GetString("UserRole");
+    var userId = Context.Session.GetString("UserId");
+    var isLoggedIn = !string.IsNullOrEmpty(userId);
+    var isStaff = roleText == "4" || roleText == "5";
+    var isOwner = roleText == "5";
+    var mustChangePassword = Context.Session.GetString("MustChangePassword") == "1";
+    var roleName = isOwner ? "Owner" : roleText == "4" ? "Admin" : "Kunde";
+}
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -11,7 +20,7 @@
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-dark bg-primary border-bottom box-shadow mb-3">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">Packstation Simulator</a>
+                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index"> Packstation</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse">
                     <span class="navbar-toggler-icon"></span>
                 </button>
@@ -24,21 +33,33 @@
                             <a class="nav-link" asp-controller="Recipient" asp-action="Track">Paket verfolgen</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" asp-controller="Locker" asp-action="Open">Fach �ffnen</a>
+                            <a class="nav-link" asp-controller="Locker" asp-action="Open">Fach öffnen</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link" asp-controller="Sender" asp-action="CreateParcel">Paket versenden</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link" asp-controller="Employee" asp-action="Dashboard">Mitarbeiter</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" asp-controller="Admin" asp-action="Dashboard">Admin</a>
-                        </li>
+                        @if (isStaff)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Employee" asp-action="Dashboard">Mitarbeiter</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Admin" asp-action="Dashboard">Admin</a>
+                            </li>
+                        }
+                        @if (isOwner)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Admin" asp-action="Users">Benutzer</a>
+                            </li>
+                        }
                     </ul>
                     <ul class="navbar-nav">
-                        @if (!string.IsNullOrEmpty(Context.Session.GetString("UserId")))
+                        @if (isLoggedIn)
                         {
+                            <li class="nav-item">
+                                <span class="navbar-text text-white-50 me-2">@roleName</span>
+                            </li>
                             <li class="nav-item">
                                 <a class="nav-link" asp-controller="User" asp-action="Profile">Profil (@Context.Session.GetString("UserName"))</a>
                             </li>
@@ -62,6 +83,13 @@
     </header>
     <div class="container">
         <main role="main" class="pb-3">
+            @if (mustChangePassword)
+            {
+                <div class="alert alert-warning">
+                    Bitte ändern Sie zuerst Ihr Passwort:
+                    <a asp-controller="User" asp-action="ChangePassword" class="alert-link">Passwort ändern</a>
+                </div>
+            }
             @if (TempData["Message"] != null)
             {
                 <div class="alert alert-success">@TempData["Message"]</div>

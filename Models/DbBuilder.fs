@@ -40,12 +40,12 @@ type DbBuilder(connection: DbManageConnection) =
 
     member _.GetCreateDatabaseAsync() : Task<unit> =
         executeAsync
-            $"CREATE DATABASE IF NOT EXISTS `{connection.DatabaseName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+            "CREATE DATABASE IF NOT EXISTS PackStationDbWithRul CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 
     member _.GetCreateTableAsync() : Task<unit> =
         task {
             do! connection.OpenConnAsync()
-            connection.GetConnection().ChangeDatabase(connection.DatabaseName)
+            connection.GetConnection().ChangeDatabase("PackStationDbWithRul")
 
             // UserAccount table
             let createUserTable =
@@ -57,6 +57,7 @@ type DbBuilder(connection: DbManageConnection) =
                     Certificate NVARCHAR(100) NOT NULL DEFAULT '',
                     IsActivated BIT NOT NULL DEFAULT 0,
                     IsRestricted BIT NOT NULL DEFAULT 0,
+                    MustChangePassword BIT NOT NULL DEFAULT 0,
                     Role INT NOT NULL DEFAULT 0,
                     PhoneNumber NVARCHAR(30),
                     ProfileImage NVARCHAR(700),
@@ -75,6 +76,10 @@ type DbBuilder(connection: DbManageConnection) =
             let! roleExists = columnExistsAsync "UserAccount" "Role"
             if not roleExists then
                 do! executeOnOpenConnectionAsync "ALTER TABLE UserAccount ADD COLUMN Role INT NOT NULL DEFAULT 0"
+
+            let! mustChangeExists = columnExistsAsync "UserAccount" "MustChangePassword"
+            if not mustChangeExists then
+                do! executeOnOpenConnectionAsync "ALTER TABLE UserAccount ADD COLUMN MustChangePassword BIT NOT NULL DEFAULT 0"
 
             let! phoneExists = columnExistsAsync "UserAccount" "PhoneNumber"
             if not phoneExists then

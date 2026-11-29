@@ -1,0 +1,92 @@
+@model List<PackstationFsharp.Models.UserAccount>
+@{
+    ViewData["Title"] = "Benutzer verwalten";
+}
+
+@functions {
+    string RoleName(PackstationFsharp.Models.UserRoleType role)
+    {
+        if (role == PackstationFsharp.Models.UserRoleType.Owner) return "Owner";
+        if (role == PackstationFsharp.Models.UserRoleType.Admin) return "Administrator";
+        if (role == PackstationFsharp.Models.UserRoleType.Employee) return "Mitarbeiter";
+        if (role == PackstationFsharp.Models.UserRoleType.Sender) return "Absender";
+        if (role == PackstationFsharp.Models.UserRoleType.Recipient) return "Empfänger";
+        return "Kunde";
+    }
+}
+
+<h2>Benutzer verwalten</h2>
+<hr />
+
+<p>
+    <a asp-action="CreateAdmin" class="btn btn-primary">+ Admin erstellen</a>
+    <a asp-action="Dashboard" class="btn btn-secondary">Zurück zum Dashboard</a>
+</p>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Benutzername</th>
+            <th>E-Mail</th>
+            <th>Rolle</th>
+            <th>Aktiviert</th>
+            <th>Passwortänderung</th>
+            <th>Erstellt am</th>
+            <th>Aktion</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (Model != null && Model.Count > 0)
+        {
+            @foreach (var user in Model)
+            {
+                <tr>
+                    <td>@user.UserName</td>
+                    <td>@user.UserEmail</td>
+                    <td>
+                        <span class="badge @(user.Role == PackstationFsharp.Models.UserRoleType.Owner ? "bg-danger" : user.Role == PackstationFsharp.Models.UserRoleType.Admin ? "bg-warning text-dark" : "bg-primary")">
+                            @RoleName(user.Role)
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge @(user.IsActivated ? "bg-success" : "bg-secondary")">
+                            @(user.IsActivated ? "Ja" : "Nein")
+                        </span>
+                    </td>
+                    <td>
+                        @if (user.MustChangePassword)
+                        {
+                            <span class="badge bg-warning text-dark">Erforderlich</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">Nein</span>
+                        }
+                    </td>
+                    <td>@user.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>
+                        @if (user.Role != PackstationFsharp.Models.UserRoleType.Owner)
+                        {
+                            <form asp-action="DeleteUser" method="post" class="d-inline"
+                                  onsubmit="return confirm('Benutzer wirklich löschen?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="userId" value="@user.UserId" />
+                                <button type="submit" class="btn btn-sm btn-danger">Löschen</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="text-muted">geschützt</span>
+                        }
+                    </td>
+                </tr>
+            }
+        }
+        else
+        {
+            <tr>
+                <td colspan="7" class="text-center text-muted">Keine Benutzer vorhanden.</td>
+            </tr>
+        }
+    </tbody>
+</table>

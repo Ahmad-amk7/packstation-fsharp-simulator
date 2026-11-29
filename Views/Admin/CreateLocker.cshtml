@@ -1,9 +1,9 @@
-@model PackstationFsharp.Models.Locker
+﻿@model PackstationFsharp.Models.Locker
 @{
     ViewData["Title"] = "Neue Packstation";
 }
 
-<h2>Neue Packstation erstellen</h2>
+<h2>Neue Packstation erstellen. Mit Grüßen, Ahmad Khaddam 😁</h2>
 <hr />
 
 <div class="row">
@@ -20,7 +20,7 @@
             </div>
             <div class="form-group mb-3">
                 <label asp-for="IpAddress" class="control-label">IP-Adresse (Raspberry Pi)</label>
-                <input asp-for="IpAddress" class="form-control" placeholder="<locker-host-or-address>" />
+                <input asp-for="IpAddress" class="form-control" placeholder="192.168.1.100" />
             </div>
             <div class="form-group mb-3">
                 <label asp-for="Port" class="control-label">Port</label>
