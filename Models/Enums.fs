@@ -6,6 +6,7 @@ type UserRoleType =
     | Recipient = 2
     | Employee = 3
     | Admin = 4
+    | Owner = 5
 
 type SubscriptionStatus =
     | Inactive = 0

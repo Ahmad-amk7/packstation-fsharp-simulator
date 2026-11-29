@@ -11,3 +11,5 @@ type IUserRepository =
     abstract DeleteAccountAsync : string -> Task<unit>
     abstract GetAllUsersAsync : unit -> Task<ResizeArray<UserAccount>>
     abstract UpdateProfileImageAsync : string * string -> Task<unit>
+    abstract CountUsersAsync : unit -> Task<int>
+    abstract UpdatePasswordAsync : string * string * bool -> Task<unit>

@@ -1,0 +1,50 @@
+@model List<PackstationFsharp.Models.Parcel>
+@{
+    ViewData["Title"] = "Empfänger Dashboard";
+}
+
+<h2>Empfänger Dashboard</h2>
+<hr />
+
+<p>
+    <a asp-action="Track" class="btn btn-primary">Paket verfolgen</a>
+    <a asp-controller="Locker" asp-action="Open" class="btn btn-warning">Fach öffnen</a>
+</p>
+
+<h4>Pakete in der Packstation</h4>
+<table class="table table-striped table-sm">
+    <thead>
+        <tr>
+            <th>Tracking</th>
+            <th>Absender</th>
+            <th>Status</th>
+            <th>Eingelegt</th>
+            <th>Abholbereit seit</th>
+            <th>Aktion</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (Model != null && Model.Count > 0)
+        {
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td><strong>@item.TrackingNumber</strong></td>
+                    <td>@item.SenderUserId</td>
+                    <td><span class="badge bg-info">@item.Status</span></td>
+                    <td>@(item.DepositedAt.HasValue ? item.DepositedAt.Value.ToString("dd.MM.yy HH:mm") : "-")</td>
+                    <td>@(item.AwaitingPickupAt.HasValue ? item.AwaitingPickupAt.Value.ToString("dd.MM.yy HH:mm") : "-")</td>
+                    <td>
+                        <a asp-action="Track" asp-route-trackingNumber="@item.TrackingNumber" class="btn btn-sm btn-info">Verfolgen</a>
+                    </td>
+                </tr>
+            }
+        }
+        else
+        {
+            <tr>
+                <td colspan="6" class="text-center text-muted">Keine Pakete in der Packstation.</td>
+            </tr>
+        }
+    </tbody>
+</table>

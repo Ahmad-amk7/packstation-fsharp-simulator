@@ -20,3 +20,8 @@ type Compartment() =
     member val Status : CompartmentStatus = CompartmentStatus.Free with get, set
     member val CurrentParcelId : string = null with get, set
     member val OccupiedSince : Nullable<DateTime> = Nullable() with get, set
+
+    /// Servo channel on the Raspberry Pi PCA9685 board (0-15).
+    /// Compartment 1 uses servo 0, compartment 2 uses servo 1, ... compartment 16 uses servo 15.
+    member this.ServoChannel =
+        if this.CompartmentNumber <= 0 then 0 else this.CompartmentNumber - 1

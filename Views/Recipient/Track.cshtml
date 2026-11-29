@@ -64,15 +64,15 @@
             @if (parcel.Status == PackstationFsharp.Models.ParcelStatus.Deposited && locker != null && comp != null)
             {
                 <div class="alert alert-info mt-3">
-                    <h5>ðŸ“¦ Paket ist in der Packstation</h5>
+                    <h5>Paket ist in der Packstation</h5>
                     <p><strong>Packstation:</strong> @locker.LockerName</p>
                     <p><strong>Adresse:</strong> @locker.Address</p>
                     <p><strong>Fachnummer:</strong> @comp.CompartmentNumber</p>
-                    <p>Um den Abholcode zu erhalten, bitte bestÃ¤tigen Sie den Erhalt.</p>
+                    <p>Um den Abholcode zu erhalten, bitte bestätigen Sie den Erhalt.</p>
                     <form asp-controller="Recipient" asp-action="ConfirmPickup" method="post">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="parcelId" value="@parcel.ParcelId" />
-                        <button type="submit" class="btn btn-success">Erhalt bestÃ¤tigen</button>
+                        <button type="submit" class="btn btn-success">Erhalt bestätigen</button>
                     </form>
                 </div>
             }
@@ -87,7 +87,7 @@
                         <p><strong>Abholcode:</strong> <span style="font-size:1.5rem; letter-spacing:0.3rem;">@pcode.Code</span></p>
                         <p><small>Gültig bis: @pcode.ExpiresAt.ToString("dd.MM.yyyy HH:mm")</small></p>
                     }
-                    <a asp-controller="Locker" asp-action="Open" class="btn btn-warning">Jetzt Fach Ã¶ffnen</a>
+                    <a asp-controller="Locker" asp-action="Open" class="btn btn-warning">Jetzt Fach öffnen</a>
                 </div>
             }
         </div>

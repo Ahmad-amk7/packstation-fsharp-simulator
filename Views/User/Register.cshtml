@@ -6,6 +6,22 @@
 <h2>Registrieren</h2>
 <hr />
 
+@if (ViewData["IsFirstUser"] is bool isFirstUser && isFirstUser)
+{
+    <div class="alert alert-info">
+        <strong>Willkommen!</strong> Sie sind der erste Benutzer dieser Installation.
+        Ihr Konto wird automatisch als <strong>Owner (Inhaber)</strong> angelegt und sofort aktiviert.
+        Als Owner können Sie anschließend Admin-Konten erstellen und alle Bereiche verwalten.
+    </div>
+}
+else
+{
+    <div class="alert alert-secondary">
+        Neue Konten werden als <strong>Kunde</strong> angelegt. Als Kunde können Sie Pakete
+        versenden, verfolgen und empfangen. <strong>F# Packstation, Author: Ahmad Khaddam</strong>
+    </div>
+}
+
 <div class="row">
     <div class="col-md-4">
         <form asp-action="Register" method="post" enctype="multipart/form-data">
@@ -31,7 +47,7 @@
             </div>
             
             <div class="form-group mb-3">
-                <label asp-for="ConfirmPassword" class="control-label">Passwort bestÃ¤tigen</label>
+                <label asp-for="ConfirmPassword" class="control-label">Passwort bestätigen</label>
                 <input asp-for="ConfirmPassword" type="password" class="form-control" />
                 <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
             </div>

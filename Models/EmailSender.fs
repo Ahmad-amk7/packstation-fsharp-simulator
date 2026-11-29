@@ -15,7 +15,7 @@ type EmailSender(configuration: IConfiguration) =
                 try
                     let emailSettings = configuration.GetSection("EmailSettings")
                     let message = MimeMessage()
-                    message.From.Add(MailboxAddress(emailSettings.["FromName"], emailSettings.["FromAddress"]))
+                    message.From.Add(MailboxAddress(emailSettings.["FromName"], emailSettings.["SmtpUser"]))
                     message.To.Add(MailboxAddress(toEmail, toEmail))
                     message.Subject <- subject
                     message.Body <- TextPart("html", Text = body)

@@ -1,12 +1,10 @@
 namespace PackstationFsharp.Controllers
 
 open System
-open System.IO
+open System.Diagnostics
 open System.Threading.Tasks
 open Microsoft.AspNetCore.Http
 open Microsoft.AspNetCore.Mvc
-open Microsoft.Extensions.Configuration
-open Microsoft.Extensions.Logging
 open PackstationFsharp.Models
 open PackstationFsharp.Repositories
 open Renci.SshNet
@@ -14,8 +12,7 @@ open Renci.SshNet
 type LockerController(
     parcelRepository: IParcelRepository,
     lockerRepository: ILockerRepository,
-    configuration: IConfiguration,
-    logger: ILogger<LockerController>
+    servoControl: ServoControl
 ) =
     inherit Controller()
 
@@ -23,6 +20,8 @@ type LockerController(
         this.HttpContext.Session.GetString("UserId") |> Option.ofObj |> Option.defaultValue ""
 
     member private this.TempString(key: string) =
+        // TempData round-trips values through serialization. GUID-like or numeric
+        // strings can come back as Guid/int, so convert instead of casting.
         match this.TempData.[key] with
         | null -> ""
         | value -> Convert.ToString(value)
@@ -32,81 +31,21 @@ type LockerController(
         | null -> null
         | ip -> ip.ToString()
 
-    member private _.SetServo(compartmentId: string, action: string) : Task<bool> =
+    /// Resolves the Raspberry Pi servo channel (0-15) for a compartment.
+    member private this.ServoChannelFor(compartmentId: string, parcelCompartmentId: string) : Task<int> =
         task {
-            let mutable succeeded = false
+            let id =
+                if String.IsNullOrEmpty(compartmentId) then parcelCompartmentId else compartmentId
 
-            try
-                let! compartment = lockerRepository.GetCompartmentByIdAsync(compartmentId)
+            if String.IsNullOrEmpty(id) then
+                return 0
+            else
+                let! compartment = lockerRepository.GetCompartmentByIdAsync(id)
 
                 match compartment with
-                | None -> invalidOp "The configured compartment was not found."
-                | Some item ->
-                    let channel = item.CompartmentNumber - 1
-
-                    if channel < 0 || channel > 15 then
-                        invalidOp "The compartment number does not map to a servo channel."
-
-                    let host = configuration.["RaspberryPi:Host"]
-                    let username = configuration.["RaspberryPi:User"]
-                    let port = configuration.GetValue<int>("RaspberryPi:Port")
-                    let keyPath = configuration.["RaspberryPi:PrivateKeyPath"]
-                    let fingerprint = configuration.["RaspberryPi:HostKeyFingerprint"]
-                    let pythonPath = configuration.["RaspberryPi:PythonPath"]
-                    let scriptPath = configuration.["RaspberryPi:ScriptPath"]
-
-                    if
-                        [ host; username; keyPath; fingerprint; pythonPath; scriptPath ]
-                        |> List.exists String.IsNullOrWhiteSpace
-                        || port < 1
-                        || port > 65535
-                    then
-                        invalidOp "Raspberry Pi SSH settings are not configured."
-
-                    use keyFile = new PrivateKeyFile(keyPath)
-                    let authentication =
-                        PrivateKeyAuthenticationMethod(username, [| keyFile :> IPrivateKeySource |])
-                        :> AuthenticationMethod
-                    let connectionInfo = new ConnectionInfo(host, port, username, [| authentication |])
-                    use client = new SshClient(connectionInfo)
-
-                    client.HostKeyReceived.Add(fun args ->
-                        let actualFingerprint =
-                            args.FingerPrint
-                            |> Array.map (fun value -> value.ToString("x2"))
-                            |> String.concat ":"
-
-                        args.CanTrust <-
-                            String.Equals(actualFingerprint, fingerprint, StringComparison.OrdinalIgnoreCase))
-
-                    client.Connect()
-
-                    let quote (value: string) =
-                        "'" + value.Replace("'", "'\\''") + "'"
-
-                    let command =
-                        sprintf "%s %s %d %s" (quote pythonPath) (quote scriptPath) channel action
-
-                    let result = client.RunCommand(command)
-                    client.Disconnect()
-                    succeeded <- result.ExitStatus = Nullable<int>(0)
-            with
-            | :? Renci.SshNet.Common.SshException
-            | :? IOException
-            | :? UnauthorizedAccessException
-            | :? ArgumentException
-            | :? InvalidOperationException
-            | :? FormatException
-            | :? System.Net.Sockets.SocketException
-            | :? TimeoutException
-            | :? System.Security.Cryptography.CryptographicException ->
-                logger.LogWarning("The Raspberry Pi servo command failed; verify server-side SSH settings and connectivity.")
-
-            return succeeded
+                | Some c -> return c.ServoChannel
+                | None -> return 0
         }
-
-    member private this.HardwareError() =
-        this.TempData.["Error"] <- box "Das Fach konnte nicht gesteuert werden. Bitte prüfen Sie die SSH-Konfiguration."
 
     [<HttpGet>]
     member this.Open() : IActionResult =
@@ -134,6 +73,12 @@ type LockerController(
                         this.TempData.["Error"] <- box "Paket nicht gefunden."
                         return this.View() :> IActionResult
                     | Some p ->
+                        let! compartment = lockerRepository.GetCompartmentByIdAsync(pc.CompartmentId)
+
+                        match compartment with
+                        | Some c -> this.ViewData.["Compartment"] <- box c
+                        | None -> ()
+
                         this.ViewData.["Parcel"] <- box p
                         this.ViewData.["PickupCode"] <- box pc
                         this.ViewData.["CompartmentId"] <- box pc.CompartmentId
@@ -148,6 +93,7 @@ type LockerController(
         task {
             let code = this.TempString("OpenCode")
             let compId = this.TempString("CompartmentId")
+
             let! pickupCode = parcelRepository.GetValidCodeAsync(code)
 
             match pickupCode with
@@ -160,29 +106,28 @@ type LockerController(
                 match parcel with
                 | None -> return this.RedirectToAction("Open") :> IActionResult
                 | Some p ->
-                    let! opened = this.SetServo(compId, "open")
+                    let! servoChannel = this.ServoChannelFor(compId, p.CompartmentId)
 
-                    if not opened then
-                        this.HardwareError()
-                        return this.RedirectToAction("Open") :> IActionResult
-                    else
-                        let log = PickupLog()
-                        log.LogId <- Guid.NewGuid().ToString()
-                        log.ParcelId <- p.ParcelId
-                        log.CompartmentId <- compId
-                        log.UserId <- this.CurrentUserId()
-                        log.Action <- "Open"
-                        log.ActionAt <- DateTime.Now
-                        log.IpAddress <- this.RemoteIpAddress()
-                        log.Details <- "Fach geöffnet"
-                        do! parcelRepository.AddPickupLogAsync(log)
+                    // Open the compartment that belongs to this pickup code
+                    servoControl.OpenServo(servoChannel)
 
-                        this.ViewData.["Parcel"] <- box p
-                        this.ViewData.["CompartmentId"] <- box compId
-                        this.TempData.["ParcelIdForPickup"] <- box p.ParcelId
-                        this.TempData.["CompIdForPickup"] <- box compId
-                        this.TempData.["CodeIdForPickup"] <- box pc.CodeId
-                        return this.View("Unlock") :> IActionResult
+                    let log = PickupLog()
+                    log.LogId <- Guid.NewGuid().ToString()
+                    log.ParcelId <- p.ParcelId
+                    log.CompartmentId <- compId
+                    log.UserId <- this.CurrentUserId()
+                    log.Action <- "Open"
+                    log.ActionAt <- DateTime.Now
+                    log.IpAddress <- this.RemoteIpAddress()
+                    log.Details <- $"Fach geöffnet (Servo {servoChannel})"
+                    do! parcelRepository.AddPickupLogAsync(log)
+
+                    this.ViewData.["Parcel"] <- box p
+                    this.ViewData.["CompartmentId"] <- box compId
+                    this.TempData.["ParcelIdForPickup"] <- box p.ParcelId
+                    this.TempData.["CompIdForPickup"] <- box compId
+                    this.TempData.["CodeIdForPickup"] <- box pc.CodeId
+                    return this.View("Unlock") :> IActionResult
         }
 
     [<HttpPost>]
@@ -192,43 +137,39 @@ type LockerController(
             let parcelId = this.TempString("ParcelIdForPickup")
             let compId = this.TempString("CompIdForPickup")
             let codeId = this.TempString("CodeIdForPickup")
-            let! parcel = parcelRepository.GetParcelByIdAsync(parcelId)
 
-            let mutable hardwareFailed = false
+
+            let! parcel = parcelRepository.GetParcelByIdAsync(parcelId)
 
             match parcel with
             | Some p ->
-                let! closed = this.SetServo(compId, "close")
+                let! servoChannel = this.ServoChannelFor(compId, p.CompartmentId)
 
-                if not closed then
-                    this.HardwareError()
-                    hardwareFailed <- true
-                else
-                    p.Status <- ParcelStatus.PickedUp
-                    p.PickedUpAt <- Nullable(DateTime.Now)
-                    do! parcelRepository.UpdateParcelAsync(p)
-                    do! lockerRepository.UpdateCompartmentStatusAsync(compId, CompartmentStatus.Free, null)
-                    do! parcelRepository.MarkCodeUsedAsync(codeId)
+                // Close the compartment door (same servo that was opened)
+                servoControl.CloseServo(servoChannel)
 
-                    let log = PickupLog()
-                    log.LogId <- Guid.NewGuid().ToString()
-                    log.ParcelId <- p.ParcelId
-                    log.CompartmentId <- compId
-                    log.UserId <- this.CurrentUserId()
-                    log.Action <- "PickedUp"
-                    log.ActionAt <- DateTime.Now
-                    log.IpAddress <- this.RemoteIpAddress()
-                    log.Details <- "Paket entnommen - Fach freigegeben"
-                    do! parcelRepository.AddPickupLogAsync(log)
+                p.Status <- ParcelStatus.PickedUp
+                p.PickedUpAt <- Nullable(DateTime.Now)
+                do! parcelRepository.UpdateParcelAsync(p)
+                do! lockerRepository.UpdateCompartmentStatusAsync(compId, CompartmentStatus.Free, null)
+                do! parcelRepository.MarkCodeUsedAsync(codeId)
+
+                let log = PickupLog()
+                log.LogId <- Guid.NewGuid().ToString()
+                log.ParcelId <- p.ParcelId
+                log.CompartmentId <- compId
+                log.UserId <- this.CurrentUserId()
+                log.Action <- "PickedUp"
+                log.ActionAt <- DateTime.Now
+                log.IpAddress <- this.RemoteIpAddress()
+                log.Details <- "Paket entnommen - Fach freigegeben"
+                do! parcelRepository.AddPickupLogAsync(log)
             | None -> ()
 
-            if hardwareFailed then
-                return this.RedirectToAction("Open") :> IActionResult
-            else
-                this.TempData.["Message"] <-
-                    box "Vielen Dank! Das Paket wurde als abgeholt markiert. Das Fach wird geschlossen."
+            this.TempData.["Message"] <-
+                box "Vielen Dank! Das Paket wurde als abgeholt markiert. Das Fach wird geschlossen."
 
-                return this.RedirectToAction("Open") :> IActionResult
+            return this.RedirectToAction("Open") :> IActionResult
         }
 
     [<HttpPost>]
@@ -237,45 +178,44 @@ type LockerController(
         task {
             let parcelId = this.TempString("ParcelIdForPickup")
             let compId = this.TempString("CompIdForPickup")
-            let! parcel = parcelRepository.GetParcelByIdAsync(parcelId)
 
-            let mutable hardwareFailed = false
+            let! parcel = parcelRepository.GetParcelByIdAsync(parcelId)
 
             match parcel with
             | Some p ->
-                let! closed = this.SetServo(compId, "close")
+                let! servoChannel = this.ServoChannelFor(compId, p.CompartmentId)
 
-                if not closed then
-                    this.HardwareError()
-                    hardwareFailed <- true
-                else
-                    let log = PickupLog()
-                    log.LogId <- Guid.NewGuid().ToString()
-                    log.ParcelId <- p.ParcelId
-                    log.CompartmentId <- compId
-                    log.UserId <- this.CurrentUserId()
-                    log.Action <- "AutoClose"
-                    log.ActionAt <- DateTime.Now
-                    log.IpAddress <- this.RemoteIpAddress()
-                    log.Details <- "Automatisches Schließen (Timeout)"
-                    do! parcelRepository.AddPickupLogAsync(log)
+                // Close the compartment door (same servo that was opened)
+                servoControl.CloseServo(servoChannel)
+
+                let log = PickupLog()
+                log.LogId <- Guid.NewGuid().ToString()
+                log.ParcelId <- p.ParcelId
+                log.CompartmentId <- compId
+                log.UserId <- this.CurrentUserId()
+                log.Action <- "AutoClose"
+                log.ActionAt <- DateTime.Now
+                log.IpAddress <- this.RemoteIpAddress()
+                log.Details <- "Automatisches Schließen (Timeout)"
+                do! parcelRepository.AddPickupLogAsync(log)
             | None -> ()
 
-            if hardwareFailed then
-                return this.RedirectToAction("Open") :> IActionResult
-            else
-                this.TempData.["Message"] <- box "Das Fach wurde automatisch geschlossen."
-                return this.RedirectToAction("Open") :> IActionResult
+            this.TempData.["Message"] <- box "Das Fach wurde automatisch geschlossen."
+            return this.RedirectToAction("Open") :> IActionResult
         }
 
     [<HttpPost>]
     [<ValidateAntiForgeryToken>]
     member this.Unlock() : Task<IActionResult> =
         task {
+            // ملاحظة: TempData تُحذف بعد القراءة، لذا نقوم بتخزينها بمتغيرات محلية فوراً
             let code = this.TempString("OpenCode")
             let compId = this.TempString("CompartmentId")
+
+            // إعادة تعيينهم في TempData إذا كنت تحتاجهم في الصفحات اللاحقة (مثل ConfirmReceived)
             this.TempData.["CompartmentId"] <- box compId
             this.TempData.["OpenCode"] <- box code
+
             let! pickupCode = parcelRepository.GetValidCodeAsync(code)
 
             match pickupCode with
@@ -288,27 +228,40 @@ type LockerController(
                 match parcel with
                 | None -> return this.RedirectToAction("Open") :> IActionResult
                 | Some p ->
-                    let! opened = this.SetServo(compId, "open")
+                    let! servoChannel = this.ServoChannelFor(compId, p.CompartmentId)
 
-                    if not opened then
-                        this.HardwareError()
-                        return this.RedirectToAction("Open") :> IActionResult
-                    else
-                        let log = PickupLog()
-                        log.LogId <- Guid.NewGuid().ToString()
-                        log.ParcelId <- p.ParcelId
-                        log.CompartmentId <- compId
-                        log.UserId <- this.CurrentUserId()
-                        log.Action <- "Open"
-                        log.ActionAt <- DateTime.Now
-                        log.IpAddress <- this.RemoteIpAddress()
-                        log.Details <- "Fach geöffnet"
-                        do! parcelRepository.AddPickupLogAsync(log)
+                    // Open exactly the compartment of this pickup code:
+                    // python3 all_servos_test.py <servo 0-15>
+                    servoControl.OpenServo(servoChannel)
 
-                        this.ViewData.["Parcel"] <- box p
-                        this.ViewData.["CompartmentId"] <- box compId
-                        this.TempData.["ParcelIdForPickup"] <- box p.ParcelId
-                        this.TempData.["CompIdForPickup"] <- box compId
-                        this.TempData.["CodeIdForPickup"] <- box pc.CodeId
-                        return this.View("Unlock") :> IActionResult
+                    let compartmentIdForDisplay =
+                        if String.IsNullOrEmpty(compId) then
+                            (if isNull p.CompartmentId then "" else p.CompartmentId)
+                        else
+                            compId
+
+                    if not (String.IsNullOrEmpty(compartmentIdForDisplay)) then
+                        let! compartment = lockerRepository.GetCompartmentByIdAsync(compartmentIdForDisplay)
+
+                        match compartment with
+                        | Some c -> this.ViewData.["Compartment"] <- box c
+                        | None -> ()
+
+                    let log = PickupLog()
+                    log.LogId <- Guid.NewGuid().ToString()
+                    log.ParcelId <- p.ParcelId
+                    log.CompartmentId <- compId
+                    log.UserId <- this.CurrentUserId()
+                    log.Action <- "Open"
+                    log.ActionAt <- DateTime.Now
+                    log.IpAddress <- this.RemoteIpAddress()
+                    log.Details <- $"Fach geöffnet (Servo {servoChannel})"
+                    do! parcelRepository.AddPickupLogAsync(log)
+
+                    this.ViewData.["Parcel"] <- box p
+                    this.ViewData.["CompartmentId"] <- box compId
+                    this.TempData.["ParcelIdForPickup"] <- box p.ParcelId
+                    this.TempData.["CompIdForPickup"] <- box compId
+                    this.TempData.["CodeIdForPickup"] <- box pc.CodeId
+                    return this.View("Unlock") :> IActionResult
         }

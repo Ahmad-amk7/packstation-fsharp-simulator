@@ -1,0 +1,22 @@
+@model PackstationFsharp.Models.UserAccount
+@{
+    ViewData["Title"] = "Konto löschen";
+}
+
+<h2>Konto löschen</h2>
+<hr />
+
+<div class="alert alert-danger">
+    <h4>Achtung!</h4>
+    <p>
+        Möchten Sie Ihr Konto <strong>@Model.UserName</strong> (@Model.UserEmail) wirklich löschen?
+        Diese Aktion kann nicht rückgängig gemacht werden.
+    </p>
+</div>
+
+<form asp-action="Delete" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="userId" value="@Model.UserId" />
+    <button type="submit" class="btn btn-danger">Ja, Konto löschen</button>
+    <a asp-action="Profile" class="btn btn-secondary">Abbrechen</a>
+</form>

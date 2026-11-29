@@ -3,7 +3,19 @@
     ViewData["Title"] = "Profil";
 }
 
-<h2>Mein Profil</h2>
+@functions {
+    string RoleName(PackstationFsharp.Models.UserRoleType role)
+    {
+        if (role == PackstationFsharp.Models.UserRoleType.Owner) return "Owner (Inhaber)";
+        if (role == PackstationFsharp.Models.UserRoleType.Admin) return "Administrator";
+        if (role == PackstationFsharp.Models.UserRoleType.Employee) return "Mitarbeiter";
+        if (role == PackstationFsharp.Models.UserRoleType.Sender) return "Absender";
+        if (role == PackstationFsharp.Models.UserRoleType.Recipient) return "Empfänger";
+        return "Kunde";
+    }
+}
+
+<h2>Mein Profil. F# Packstation. Ahmad</h2>
 <hr />
 
 <div class="row">
@@ -22,8 +34,15 @@
                 }
                 <h5>@Model.UserName</h5>
                 <p class="text-muted">@Model.UserEmail</p>
-                <p>Rolle: @Model.Role</p>
+                <p>Rolle: <strong>@RoleName(Model.Role)</strong></p>
                 <p>Aktiviert: @(Model.IsActivated ? "Ja" : "Nein")</p>
+                @if (Model.MustChangePassword)
+                {
+                    <div class="alert alert-warning py-1">
+                        Bitte ändern Sie Ihr Passwort.
+                    </div>
+                }
+                <a asp-action="ChangePassword" class="btn btn-sm btn-warning">Passwort ändern</a>
                 <a asp-action="EditProfileImage" class="btn btn-sm btn-primary">Profilbild ändern</a>
             </div>
         </div>
@@ -35,7 +54,7 @@
                 <p><strong>Telefon:</strong> @(Model.PhoneNumber ?? "-")</p>
                 <p><strong>Adresse:</strong> @(Model.AddressStreet ?? "") @(Model.AddressHouseNo ?? ""), @(Model.AddressCity ?? "") @(Model.AddressPostalCode ?? "") @(Model.AddressCountry ?? "")</p>
                 <a asp-action="Edit" class="btn btn-primary">Profil bearbeiten</a>
-                <a asp-action="Delete" class="btn btn-danger">Konto lÃ¶schen</a>
+                <a asp-action="Delete" class="btn btn-danger">Konto löschen</a>
             </div>
         </div>
     </div>

@@ -1,9 +1,10 @@
 ﻿@model List<PackstationFsharp.Models.Parcel>
 @{
     ViewData["Title"] = "Admin Dashboard";
+    var isOwner = Context.Session.GetString("UserRole") == "5";
 }
 
-<h2> Admin Dashboard</h2>
+<h2>Admin Dashboard</h2>
 <hr />
 
 <div class="row mb-4">
@@ -34,7 +35,11 @@
 </div>
 
 <p>
-    <a asp-action="Users" class="btn btn-primary">Benutzer verwalten</a>
+    @if (isOwner)
+    {
+        <a asp-action="Users" class="btn btn-primary">Benutzer verwalten</a>
+        <a asp-action="CreateAdmin" class="btn btn-dark">Admin erstellen</a>
+    }
     <a asp-action="Lockers" class="btn btn-success">Packstations verwalten</a>
     <a asp-action="CreateLocker" class="btn btn-info">Neue Packstation</a>
 </p>

@@ -1,20 +1,25 @@
 ﻿@{
-    ViewData["Title"] = "Code bestÃ¤tigt";
+    ViewData["Title"] = "Code bestätigt";
     var parcel = ViewBag.Parcel as PackstationFsharp.Models.Parcel;
     var code = ViewBag.PickupCode as PackstationFsharp.Models.PickupCode;
+    var compartment = ViewBag.Compartment as PackstationFsharp.Models.Compartment;
 }
 
 <h2>Code erfolgreich bestätigt</h2>
 <hr />
 
 <div class="alert alert-success">
-    <h4>✅ Code ist gültig</h4>
+    <h4>Der Code ist gültig</h4>
     <p>Trackingnummer: @parcel?.TrackingNumber</p>
-    <p>EmpfÃ¤nger: @parcel?.RecipientFullName</p>
+    <p>Empfänger: @parcel?.RecipientFullName</p>
+    @if (compartment != null)
+    {
+        <p><strong>Fach:</strong> @compartment.CompartmentNumber (Servo @compartment.ServoChannel)</p>
+    }
 </div>
 
 <form asp-action="Unlock" method="post">
     @Html.AntiForgeryToken()
-    <button type="submit" class="btn btn-success btn-lg">🔐 Fach jetzt öffnen</button>
+    <button type="submit" class="btn btn-success btn-lg"> Fach jetzt öffnen</button>
     <a asp-action="Open" class="btn btn-secondary">Abbrechen</a>
 </form>

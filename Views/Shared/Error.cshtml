@@ -1,0 +1,22 @@
+@model PackstationFsharp.Models.ErrorViewModel
+@{
+    ViewData["Title"] = "Fehler";
+}
+
+<h1 class="text-danger">Fehler</h1>
+<h2 class="text-danger">Bei der Verarbeitung Ihrer Anfrage ist ein Fehler aufgetreten.</h2>
+
+@if (Model != null && Model.ShowRequestId)
+{
+    <p>
+        <strong>Request ID:</strong> <code>@Model.RequestId</code>
+    </p>
+}
+
+<h3>Entwicklungsmodus</h3>
+<p>
+    Wenn Sie diese Seite während der Entwicklung sehen, aktivieren Sie bitte die
+    detaillierte Fehleranzeige, um weitere Informationen zu erhalten.
+</p>
+
+<a asp-controller="Home" asp-action="Index" class="btn btn-secondary">Zurück zur Startseite</a>

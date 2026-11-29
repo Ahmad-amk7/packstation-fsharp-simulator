@@ -3,9 +3,11 @@ module Program
 open System
 open Microsoft.AspNetCore.Builder
 open Microsoft.AspNetCore.Hosting
+open Microsoft.AspNetCore.Mvc
 open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Hosting
 open Microsoft.Extensions.Logging
+open PackstationFsharp.Controllers
 open PackstationFsharp.Models
 open PackstationFsharp.Repositories
 
@@ -15,6 +17,10 @@ let main args =
 
     // Add services to the container.
     builder.Services.AddControllersWithViews().AddRazorRuntimeCompilation() |> ignore
+
+    // Role/permission enforcement for every MVC action.
+    builder.Services.Configure<MvcOptions>(fun (options: MvcOptions) ->
+        options.Filters.Add(AccessControlFilter())) |> ignore
 
     builder.Services.AddDistributedMemoryCache() |> ignore
     builder.Services.AddSession() |> ignore
@@ -31,6 +37,7 @@ let main args =
     builder.Services.AddScoped<IEmailActivationRepository, EmailActivationRepository>() |> ignore
     builder.Services.AddScoped<IParcelRepository, ParcelRepository>() |> ignore
     builder.Services.AddScoped<ILockerRepository, LockerRepository>() |> ignore
+    builder.Services.AddScoped<ServoControl>() |> ignore
 
     let app = builder.Build()
 

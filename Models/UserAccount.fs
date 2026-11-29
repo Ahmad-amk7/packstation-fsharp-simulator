@@ -10,6 +10,7 @@ type UserAccount() =
     member val Certificate : string = String.Empty with get, set
     member val IsActivated : bool = false with get, set
     member val IsRestricted : bool = false with get, set
+    member val MustChangePassword : bool = false with get, set
     member val Role : UserRoleType = UserRoleType.User with get, set
     member val PhoneNumber : string = null with get, set
     member val ProfileImage : string = null with get, set

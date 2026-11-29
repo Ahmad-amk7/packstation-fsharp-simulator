@@ -1,0 +1,49 @@
+@model List<PackstationFsharp.Models.Parcel>
+@{
+    ViewData["Title"] = "Meine Pakete";
+}
+
+<h2>Meine Pakete</h2>
+<hr />
+
+<p>
+    <a asp-action="Dashboard" class="btn btn-secondary">Zurück zum Dashboard</a>
+    <a asp-action="CreateParcel" class="btn btn-primary">+ Neues Paket versenden</a>
+</p>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Trackingnummer</th>
+            <th>Empfänger</th>
+            <th>E-Mail</th>
+            <th>Status</th>
+            <th>Erstellt am</th>
+            <th>Aktion</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (Model != null && Model.Count > 0)
+        {
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td><strong>@item.TrackingNumber</strong></td>
+                    <td>@item.RecipientFullName</td>
+                    <td>@item.RecipientEmail</td>
+                    <td><span class="badge bg-info">@item.Status</span></td>
+                    <td>@item.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>
+                        <a asp-controller="Recipient" asp-action="Track" asp-route-trackingNumber="@item.TrackingNumber" class="btn btn-sm btn-info">Verfolgen</a>
+                    </td>
+                </tr>
+            }
+        }
+        else
+        {
+            <tr>
+                <td colspan="6" class="text-center text-muted">Sie haben noch keine Pakete versendet.</td>
+            </tr>
+        }
+    </tbody>
+</table>

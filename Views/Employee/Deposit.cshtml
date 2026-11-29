@@ -2,6 +2,7 @@
     ViewData["Title"] = "Paket einlegen";
     var parcel = ViewBag.Parcel as PackstationFsharp.Models.Parcel;
     var lockers = ViewBag.Lockers as List<PackstationFsharp.Models.Locker>;
+    var compartments = ViewBag.Compartments as List<PackstationFsharp.Models.Compartment>;
 }
 
 <h2>Paket in Packstation einlegen</h2>
@@ -26,7 +27,7 @@
         </div>
         <div class="card-body">
             <p><strong>Trackingnummer:</strong> @parcel.TrackingNumber</p>
-            <p><strong>EmpfÃ¤nger:</strong> @parcel.RecipientFullName</p>
+            <p><strong>Empfänger:</strong> @parcel.RecipientFullName</p>
             <p><strong>E-Mail:</strong> @parcel.RecipientEmail</p>
             <p><strong>Adresse:</strong> @parcel.RecipientStreet @parcel.RecipientHouseNo, @parcel.RecipientCity</p>
             <p><strong>Status:</strong> @parcel.Status</p>
@@ -37,19 +38,35 @@
         @Html.AntiForgeryToken()
         <input type="hidden" name="trackingNumber" value="@parcel.TrackingNumber" />
         <div class="form-group mb-3">
-            <label class="control-label">Packstation auswählen</label>
-            <select name="lockerId" class="form-control" required>
-                <option value="">-- Packstation wÃ¤hlen --</option>
-                @if (lockers != null)
+            <label class="control-label">Packstation / Fach ausw&auml;hlen</label>
+            <select name="compartmentId" class="form-control" required>
+                <option value="">-- Fach w&auml;hlen --</option>
+                @if (lockers != null && compartments != null)
                 {
                     @foreach (var locker in lockers)
                     {
-                        <option value="@locker.LockerId">@locker.LockerName - @locker.Address</option>
+                        <optgroup label="@locker.LockerName - @locker.Address">
+                            @foreach (var compartment in compartments.Where(x => x.LockerId == locker.LockerId).OrderBy(x => x.CompartmentNumber))
+                            {
+                                if (compartment.Status == PackstationFsharp.Models.CompartmentStatus.Free)
+                                {
+                                    <option value="@compartment.CompartmentId">Fach @compartment.CompartmentNumber - Servo @compartment.ServoChannel (frei)</option>
+                                }
+                                else
+                                {
+                                    <option value="@compartment.CompartmentId" disabled>Fach @compartment.CompartmentNumber - Servo @compartment.ServoChannel (@compartment.Status)</option>
+                                }
+                            }
+                        </optgroup>
                     }
                 }
             </select>
+            <small class="form-text text-muted">
+                Fach 1 &rarr; Servo 0, Fach 2 &rarr; Servo 1 ... Fach 16 &rarr; Servo 15 (Raspberry Pi).
+                Belegte F&auml;cher sind nicht ausw&auml;hlbar.
+            </small>
         </div>
-        <button type="submit" class="btn btn-success">In freies Fach einlegen</button>
+        <button type="submit" class="btn btn-success">In ausgew&auml;hltes Fach einlegen. Ahmad</button>
         <a asp-action="Parcels" class="btn btn-secondary">Abbrechen</a>
     </form>
 }

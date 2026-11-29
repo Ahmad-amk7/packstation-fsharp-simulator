@@ -110,16 +110,10 @@ type LockerRepository(connection: DbManageConnection) =
         member _.GetCompartmentByIdAsync(compartmentId: string) =
             task {
                 do! connection.OpenConnAsync()
-                use cmd =
-                    new MySqlCommand(
-                        "SELECT * FROM Compartment WHERE CompartmentId = @CompartmentId",
-                        connection.GetConnection()
-                    )
-
+                use cmd = new MySqlCommand("SELECT * FROM Compartment WHERE CompartmentId = @CompartmentId", connection.GetConnection())
                 cmd.Parameters.AddWithValue("@CompartmentId", compartmentId) |> ignore
                 let! reader = cmd.ExecuteReaderAsync()
                 let! hasRow = reader.ReadAsync()
-
                 let compartment = if hasRow then Some(mapCompartment reader) else None
                 reader.Dispose()
                 do! connection.CloseConnAsync()
